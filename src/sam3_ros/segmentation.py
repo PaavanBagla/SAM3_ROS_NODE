@@ -305,7 +305,11 @@ class Segmentation(rclpy.node.Node):
         return sanitized
 
     def _prepare_image_tensor(self, image: numpy.ndarray) -> torch.Tensor:
-        image_chw = numpy.transpose(image, (2, 0, 1))
+        # cv_bridge decodes to BGR (desired_encoding="bgr8"), but Sam3Processor.set_image treats
+        # a tensor as RGB. Feeding BGR swapped red and blue: dry brown grass then reads as
+        # blue-grey asphalt. Measured on Route2 (2026-11-23, 149 frames, current prompt @0.3):
+        # road region found 85.9% -> 100%, "paved road" score 0.41 -> 0.73.
+        image_chw = numpy.transpose(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), (2, 0, 1))
         image_tensor = torch.from_numpy(image_chw).to(
             device=self.device,
             dtype=self.model_dtype,
